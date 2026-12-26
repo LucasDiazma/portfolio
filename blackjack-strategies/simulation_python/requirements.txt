@@ -1,0 +1,5 @@
+aiofiles
+jupyter
+matplotlib
+numpy
+pandas

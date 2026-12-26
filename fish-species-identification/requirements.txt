@@ -1,0 +1,9 @@
+jupyter
+matplotlib
+numpy
+openpyxl
+pandas
+pillow
+scikit-learn
+torch
+torchvision

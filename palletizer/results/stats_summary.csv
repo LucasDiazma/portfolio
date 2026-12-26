@@ -1,0 +1,5 @@
+solver,instances,mean_time_ms,mean_coverage_pct,mean_placed_boxes_pct
+first_fit,21,0.412333,85.248374,92.123752
+search,21,44.409286,95.044850,90.719468
+guillotine,21,0.175048,92.264536,87.834029
+shelf,21,0.624905,89.906071,86.292065

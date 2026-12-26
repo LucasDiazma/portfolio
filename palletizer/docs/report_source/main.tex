@@ -1,0 +1,443 @@
+\documentclass{styleRapportUB}
+\usepackage{float}
+
+\let\listofalgorithms\undefined
+\let\algorithm\undefined
+\let\endalgorithm\undefined
+
+\usepackage{algorithm}
+\usepackage{algorithmic}
+
+
+
+\college{Université de Bordeaux}
+\uf{UFR Sciences et Technologies}
+\program{CMI OPTIM}
+\course{Projet de Programmation}
+
+\title{Palettisation}
+\author{Moustaoui Houda \\ Diaz Lucas \\ Clemenceau Paul  \\ Petitprez-Richard Maximilien}
+\date{Novembre 2025}
+\schoolyear{2025--2026}
+\hypersetup{hidelinks}
+
+\begin{document}
+
+\maketitle
+
+\tableofcontents
+\newpage
+
+\section{Introduction}
+
+La palettisation est une étape essentielle dans les chaînes logistiques modernes. Elle consiste à organiser des produits sur des palettes de manière optimale pour faciliter le transport, le stockage et la manutention. Ce projet vise à concevoir une solution algorithmique efficace pour résoudre le problème du bin-packing.
+
+Étant donné un ensemble d’objets de formes rectangulaires de dimensions quelconques connues et étant donné un bin de forme rectangulaire plus large de dimensions connues, le problème de bin-packing en deux dimensions (2BP) consiste à
+déterminer le nombre minimum de bins nécessaires pour ranger sans chevauchement
+l’ensemble de ces objets (les objets ne débordent pas des bins et ne se chevauchent
+pas). Les objets sont rangés de telle façon que leurs arêtes soient parallèles à celles
+des bins qui les contiennent (on parle de rangement orthogonal). Ce problème a
+beaucoup d’applications industrielles. On le retrouve essentiellement dans l’industrie
+du tissu, de l’acier, du bois, ou du verre sous forme de problème de découpe. On
+trouve aussi d’autres applications comme la planification de tâches avec contraintes
+de ressources, ou l’optimisation du placement de publicités dans un journal. Chaque
+application réelle présente ses propres spécificités et contraintes pratiques.
+
+Dans ce projet, nous nous limitons à un seul bin : on cherche à placer les objets de
+façon à occuper la plus grande part possible de sa surface. La qualité d'une solution
+est donc mesurée par son taux de remplissage, c'est-à-dire l'aire des objets placés
+divisée par l'aire du bin.
+
+\section{Modélisation du problème}
+
+
+Dans cette section, nous présentons la modélisation mathématique et informatique du
+problème étudié. L’objectif est de définir précisément les éléments manipulés dans
+le cadre du bin packing en deux dimensions, ainsi que la manière dont les instances
+sont représentées dans notre programme. Nous introduisons d’abord les notions
+formelles nécessaires à la compréhension du problème, puis nous décrivons la
+structure des fichiers d’instances et les choix de représentation adoptés pour les
+objets et le bin. Cette modélisation constitue la base sur laquelle reposent les
+heuristiques et les méthodes de résolution présentées dans la suite du rapport.
+
+
+    \subsection{Modélisation mathématique}
+
+    
+Le problème du Bin-Packing 2D (2BP) peut être défini formellement par un triplet $(A, W, H)$ où :
+\begin{itemize}
+    \item $A = \{a_1, a_2, \dots, a_n\}$ est l'ensemble des $n$ objets rectangulaires à ranger.
+    \item Chaque objet $a_i$ est défini par un couple de dimensions $(w_i, h_i) \in \mathbb{N}^2$.
+    \item Le bin $B$ est un rectangle de largeur fixée $W$ et de hauteur $H$.
+\end{itemize}
+
+\begin{figure}[H]
+    \centering
+    \begin{minipage}[b]{0.4\textwidth}
+        \centering
+        \includegraphics[width=\textwidth]{figure_1_exemple.png}
+        \caption{Exemple d'objets}
+        \label{fig:objets}
+    \end{minipage}
+    \hspace{0.05\textwidth}
+    \begin{minipage}[b]{0.32\textwidth}
+        \centering
+        \includegraphics[width=\textwidth]{B=().png}
+        \caption{Bin $B=(10,12)$}
+        \label{fig:bin}
+    \end{minipage}
+\end{figure}
+
+\newpage
+\subsubsection{Variables de décision}
+Pour chaque objet $a_i \in A$, on cherche à déterminer sa position $(x_i, y_i)$ dans le plan, où $(x_i, y_i)$ représente les coordonnées du coin supérieur gauche de l'objet. 
+
+\subsubsection{Contraintes}
+L'origine est le coin supérieur gauche du bin. Une solution est dite réalisable si elle respecte les deux familles de contraintes suivantes :
+\begin{enumerate}
+    \item \textbf{Contraintes de confinement} : Aucun objet ne doit dépasser les parois du bin.
+    \begin{equation}
+        \forall i \in \{1, \dots, n\} : 
+        \begin{cases}
+        0 \le x_i \\
+        x_i + w_i \le W \\
+        0 \le y_i \\
+        y_i + h_i \le H
+        \end{cases}
+    \end{equation}
+    \item \textbf{Contraintes de non-chevauchement} : L'intersection des surfaces de deux objets distincts doit être vide.
+    \begin{equation}
+        \forall i \neq j, \quad ( [x_i, x_i + w_i[ \times [y_i, y_i + h_i[ ) \cap ( [x_j, x_j + w_j[ \times [y_j, y_j + h_j[ ) = \emptyset
+    \end{equation}
+\end{enumerate}
+
+
+
+\subsection{Structures de données en C}
+
+La modélisation informatique repose sur deux structures principales définies dans \texttt{src/instance.h}.
+
+\subsubsection{Représentation de l'objet : \texttt{Box}}
+La structure \texttt{Box} traduit les propriétés de l'objet $a_i$ et y ajoute son état :
+\begin{itemize}
+    \item \texttt{id} : identifiant de l'objet, lu dans le fichier.
+    \item \texttt{rank} : rang de l'objet dans le fichier. Il fixe sa couleur et l'ordre initial.
+    \item \texttt{width, height} : dimensions $(w_i, h_i)$.
+    \item \texttt{x, y} : position dans le bin, calculée ou choisie par le joueur.
+    \item \texttt{placed} : indique si l'objet est placé dans le bin.
+    \item \texttt{rotated} : indique si le joueur a tourné l'objet de 90°.
+\end{itemize}
+
+\subsubsection{Représentation de l'instance : \texttt{Instance}}
+La structure \texttt{Instance} regroupe l'instance complète :
+\begin{itemize}
+    \item \texttt{width, height} : dimensions du bin $(W, H)$.
+    \item \texttt{count} : nombre d'objets $n$.
+    \item \texttt{boxes} : tableau dynamique des objets, que les heuristiques trient directement.
+\end{itemize}
+
+
+\subsection{Représentation des instances}
+
+\subsubsection{Fichiers \texttt{.dat}}
+Les instances du problème sont décrites dans des fichiers au format \texttt{.dat}.
+Chaque fichier commence par une ligne contenant :
+\begin{itemize}
+    \item le nombre total d'objets $n$ ;
+    \item la largeur $W$ du bin ;
+    \item la hauteur $H$ du bin.
+\end{itemize}
+
+Les lignes suivantes décrivent les objets sous la forme :
+\[
+    (i,\; w_i,\; h_i)
+\]
+où $i$ est l'identifiant de l'objet, $w_i$ sa largeur et $h_i$ sa hauteur.
+
+Dans notre implémentation, ces données sont chargées dans une structure \texttt{Instance}.
+
+\subsection{Stratégies de génération d'instances}
+
+Pour créer des niveaux de jeu et évaluer nos algorithmes, nous avons mis en place deux générateurs.
+
+\paragraph{Génération par découpage :}
+La fonction \texttt{generate\_by\_cutting} adopte une logique de partitionnement : elle découpe toute la surface du bin en rectangles.
+
+\begin{itemize}
+    \item[$\rightarrow$] \textbf{Processus :} On parcourt les cases du bin de gauche à droite et de haut en bas, avec une matrice booléenne qui suit son occupation. À chaque case libre, on tire un rectangle de taille aléatoire, que l'on réduit tant qu'il chevauche un objet existant.
+    \item[$\rightarrow$] \textbf{Propriété :} Par construction, la somme des aires est strictement égale à l'aire totale du bin : $\sum (w_i \times h_i) = W \times H$. Il existe donc toujours une solution qui remplit le bin à 100\,\%.
+    \item[$\rightarrow$] \textbf{Visualisation par étape :}
+\end{itemize}
+
+\begin{figure}[H]
+    \centering
+    \begin{minipage}[b]{0.32\textwidth}
+        \centering
+        \includegraphics[width=0.7\textwidth]{étape1.png}
+        \caption{Étape 1}
+        \label{fig:etape1}
+    \end{minipage}
+    \hspace{0.1\textwidth}
+    \begin{minipage}[b]{0.32\textwidth}
+        \centering
+        \includegraphics[width=0.7\textwidth]{étape2.png}
+        \caption{Étape 2}
+        \label{fig:etape2}
+    \end{minipage}\\
+    \hspace{1\textwidth}\\
+    \begin{minipage}[b]{0.32\textwidth}
+        \centering
+        \includegraphics[width=0.7\textwidth]{etape3.png}
+        \caption{Étape 3}
+        \label{fig:etape3}
+    \end{minipage}
+\end{figure}
+
+\paragraph{Génération aléatoire :}
+La fonction \texttt{generate\_by\_random\_placement} tire des positions et des tailles au hasard, et garde les rectangles qui ne chevauchent aucun objet. Le bin n'est pas toujours rempli entièrement, mais tous les objets peuvent être placés.
+
+\newpage
+
+\section{Méthodes de résolution}
+
+Quatre méthodes sont disponibles dans le jeu. Aucune ne tourne les objets : seule la rotation à la main est possible.
+
+\subsection{Méthode de référence : first-fit}
+
+Le first-fit prend les objets dans l'ordre du fichier et place chacun à la première position libre, de gauche à droite et de haut en bas. Il sert de point de comparaison. Il résout toujours les instances du générateur par découpage, car il retrouve les objets dans l'ordre où ils ont été découpés.
+
+Les trois heuristiques suivantes se terminent aussi par une passe de first-fit, qui essaie de placer les objets restants dans les espaces encore libres.
+
+\subsection{Heuristique par étagères avec logique de saut (Houda)}
+
+Cette heuristique repose sur une organisation du bin en niveaux horizontaux successifs (étagères). Contrairement aux méthodes classiques qui ferment une ligne dès qu'un objet dépasse la largeur restante, cette implémentation utilise une \textbf{logique de saut} (\textit{skip logic}) pour mieux remplir chaque étage.
+
+\subsubsection{Mécanisme de placement}
+\begin{itemize}
+    \item \textbf{Tri préalable :} Les objets sont triés par aire décroissante, pour placer les plus encombrants en premier.
+    \item \textbf{Définition de l'étage :} Le premier objet non placé qui tient dans la hauteur restante du bin fixe la hauteur de l'étage.
+    \item \textbf{Remplissage de l'étage :} L'algorithme parcourt toute la liste des objets restants. Si un objet est trop large ou plus haut que l'étage, il est sauté et l'on essaie les suivants.
+    \item \textbf{Arrêt :} Le calcul s'arrête quand plus aucun objet ne permet d'ouvrir un étage.
+\end{itemize}
+
+\subsubsection{Pseudo-code de l'heuristique}
+
+\begin{algorithm}[H]
+\caption{Placement par étages avec saut}
+\begin{algorithmic}[1]
+\REQUIRE Liste d'objets, dimensions du bin $W \times H$
+\ENSURE Placement par niveaux horizontaux
+
+\STATE \textbf{Trier} les objets par aire décroissante
+\STATE $y \leftarrow 0$
+\WHILE{un objet non placé vérifie $y + b.hauteur \le H$}
+    \STATE $x \leftarrow 0$, étage non défini
+    \FOR{chaque objet $b$ non placé, dans l'ordre du tri}
+        \IF{étage non défini \AND $y + b.hauteur \le H$}
+            \STATE $hauteur\_etage \leftarrow b.hauteur$
+        \ENDIF
+        \IF{étage défini \AND $x + b.largeur \le W$ \AND $b.hauteur \le hauteur\_etage$}
+            \STATE Placer $b$ en $(x, y)$
+            \STATE $x \leftarrow x + b.largeur$
+        \ENDIF
+    \ENDFOR
+    \STATE $y \leftarrow y + hauteur\_etage$
+\ENDWHILE
+\STATE Placer les objets restants par first-fit
+\end{algorithmic}
+\end{algorithm}
+
+\textbf{Complexité :} Le tri est en $O(n \log n)$. Chaque étage demande un parcours de la liste et il y a au plus $n$ étages, donc la construction des étages est en $O(n^2)$ dans le pire des cas.
+
+\subsubsection{Exemple visuel}
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.85\textwidth]{Houda_tri.png}
+    \caption{Logique de saut dans un bin $20 \times 20$}
+    \label{fig:saut}
+\end{figure}
+Dans cet exemple, les objets 1 et 2 occupent déjà 17 cases de large. L'objet A, large de 7 cases, ne tient plus sur l'étage : il est sauté. L'objet B, large de 3 cases et moins haut que l'étage, est placé dans la largeur restante. L'objet A ouvre ensuite un nouvel étage.
+
+
+\subsection{Heuristique par rectangles libres (Max)}
+
+Contrairement à l'approche par étagères, cette heuristique gère une liste de tous les espaces vides du bin. Chaque placement coupe un espace vide en deux par une découpe de type guillotine, c'est-à-dire de bord à bord.
+
+\subsubsection{Mécanisme de placement}
+\begin{itemize}
+    \item \textbf{Tri préalable :} Les objets sont triés par hauteur décroissante, puis par largeur décroissante.
+    \item \textbf{Recherche :} Pour chaque objet, on choisit l'espace vide où il laisse la plus petite surface perdue. En cas d'égalité, on prend celui dont le plus petit côté restant est le plus court.
+    \item \textbf{Découpe :} L'objet est placé dans le coin supérieur gauche. L'espace restant est coupé en deux rectangles : un à droite, de la hauteur de l'objet, et un en dessous, sur toute la largeur.
+\end{itemize}
+Les rectangles libres sont toujours disjoints, donc deux objets ne peuvent pas se chevaucher.
+
+\subsubsection{Pseudo-code de l'heuristique}
+
+\begin{algorithm}[H]
+\caption{Placement par rectangles libres}
+\begin{algorithmic}[1]
+\REQUIRE Liste d'objets, dimensions du bin $W \times H$
+\ENSURE Placement sans chevauchement
+
+\STATE \textbf{Trier} les objets par hauteur décroissante
+\STATE $libres \leftarrow \{(0, 0, W, H)\}$
+\FOR{chaque objet $b$}
+    \STATE $r \leftarrow$ rectangle de $libres$ qui contient $b$ avec le moins de perte
+    \IF{$r$ existe}
+        \STATE Placer $b$ en $(r.x, r.y)$ et retirer $r$ de $libres$
+        \STATE Ajouter $(r.x + b.w,\; r.y,\; r.w - b.w,\; b.h)$ à $libres$
+        \STATE Ajouter $(r.x,\; r.y + b.h,\; r.w,\; r.h - b.h)$ à $libres$
+    \ENDIF
+\ENDFOR
+\STATE Placer les objets restants par first-fit
+\end{algorithmic}
+\end{algorithm}
+
+\textbf{Complexité :} Chaque placement ajoute au plus un rectangle libre à la liste. La recherche coûte donc $O(n)$ par objet, soit $O(n^2)$ au total.
+
+
+\subsection{Recherche limitée en temps (Lucas)}
+
+Cette heuristique essaie plusieurs solutions et garde celle qui remplit le mieux le bin. Elle s'arrête au bout de 150 ms environ, ou plus tôt si le bin est plein ou si tous les essais sont faits. La méthode dépend du nombre d'objets.
+
+\subsubsection{Jusqu'à 25 objets : retour sur trace}
+
+Les objets sont triés par aire décroissante. Pour chacun, l'algorithme essaie toutes les positions libres, puis passe au suivant. Une branche est abandonnée quand l'aire déjà placée, ajoutée à celle des objets restants, ne dépasse pas la meilleure solution connue.
+
+\begin{algorithm}[H]
+\caption{Retour sur trace}
+\begin{algorithmic}[1]
+\REQUIRE Objet courant $i$, aire déjà placée $aire$
+\ENSURE Meilleure solution trouvée
+
+\IF{temps écoulé}
+    \RETURN
+\ENDIF
+\IF{$aire$ dépasse la meilleure aire connue}
+    \STATE Enregistrer la solution
+\ENDIF
+\IF{$i = n$ \OR $aire$ + aire des objets restants $\le$ meilleure aire connue}
+    \RETURN
+\ENDIF
+\FOR{chaque position libre où l'objet $i$ tient}
+    \STATE Placer l'objet $i$
+    \STATE \textsc{RetourSurTrace}$(i + 1,\; aire + aire_i)$
+    \STATE Retirer l'objet $i$
+\ENDFOR
+\IF{l'objet $i$ ne tient nulle part}
+    \STATE \textsc{RetourSurTrace}$(i + 1,\; aire)$
+\ENDIF
+\end{algorithmic}
+\end{algorithm}
+
+Un objet n'est laissé de côté que s'il ne tient nulle part. La recherche n'est donc pas exhaustive et l'optimum n'est pas garanti.
+
+\subsubsection{Au-delà de 25 objets : redémarrages aléatoires}
+
+\begin{algorithm}[H]
+\caption{Redémarrages aléatoires}
+\begin{algorithmic}[1]
+\REQUIRE Liste d'objets, dimensions du bin $W \times H$
+\ENSURE Meilleure solution trouvée
+
+\STATE \textbf{Trier} les objets par aire décroissante
+\FOR{chaque essai (60 au plus jusqu'à 80 objets, 20 au-delà)}
+    \IF{ce n'est pas le premier essai}
+        \STATE Mélanger les objets, puis trier les 60 premiers par aire décroissante
+    \ENDIF
+    \STATE Placer les objets par rectangles libres, puis par first-fit
+    \STATE Garder la solution si son taux de remplissage est le meilleur
+    \STATE Arrêter si le bin est plein ou le temps écoulé
+\ENDFOR
+\end{algorithmic}
+\end{algorithm}
+
+Le placement par rectangles libres est celui de l'heuristique précédente, à une différence près : le sens de la découpe dépend de l'espace restant. S'il est plus grand en largeur qu'en hauteur, le rectangle de droite prend toute la hauteur.
+
+\newpage
+\section{Comparaison des heuristiques}
+\subsection{Exemple visuel}
+
+Les figures~\ref{fig:etageres} à~\ref{fig:recherche} montrent la même instance de 73 objets, dans un bin $90 \times 60$.
+
+\begin{figure}[H]
+    \centering
+    \begin{minipage}[b]{0.45\textwidth}
+        \centering
+        \includegraphics[width=\textwidth]{Houda.png}
+        \caption{Étagères : 88,2\,\%}
+        \label{fig:etageres}
+    \end{minipage}
+    \hspace{0.05\textwidth}
+    \begin{minipage}[b]{0.45\textwidth}
+        \centering
+        \includegraphics[width=\textwidth]{Max.png}
+        \caption{Rectangles libres : 91,9\,\%}
+        \label{fig:rectangles}
+    \end{minipage}
+
+    \vspace{0.5cm}
+    \begin{minipage}[b]{0.45\textwidth}
+        \centering
+        \includegraphics[width=\textwidth]{Lucas.png}
+        \caption{Recherche : 96,5\,\%}
+        \label{fig:recherche}
+    \end{minipage}
+\end{figure}
+
+
+\section{Analyse comparative des performances}
+
+\subsection{Synthèse des résultats}
+
+Les quatre méthodes ont été testées sur les 21 instances de référence, qui comptent de 16 à 197 objets, soit 1\,455 objets au total. Chacune de ces instances peut être remplie à 100\,\%. Chaque solution est vérifiée avant d'être comptée : aucun objet ne dépasse du bin et aucun n'en chevauche un autre.
+
+\begin{table}[H]
+\centering
+\small
+\begin{tabular}{|l|c|c|c|c|}
+\hline
+\textbf{Méthode} & \textbf{Temps moyen} & \textbf{Taux de remplissage} & \textbf{Écart type} & \textbf{Objets placés} \\ \hline
+Recherche (Lucas) & 44,4 ms & 95,0\,\% & 2,4 & 90,7\,\% \\ \hline
+Rectangles libres (Max) & 0,2 ms & 92,3\,\% & 2,3 & 87,8\,\% \\ \hline
+Étagères (Houda) & 0,6 ms & 89,9\,\% & 5,7 & 86,3\,\% \\ \hline
+First-fit (référence) & 0,4 ms & 85,2\,\% & 5,4 & 92,1\,\% \\ \hline
+\end{tabular}
+\caption{Moyennes sur les 21 instances de référence. L'écart type est celui du taux de remplissage, en points.}
+\label{tab:resultats}
+\end{table}
+
+Les temps dépendent de la machine et servent seulement à comparer les méthodes entre elles.
+
+\subsection{Discussion et interprétation des résultats}
+
+\begin{itemize}
+    \item \textbf{Recherche (Lucas) :} C'est la méthode qui remplit le mieux le bin, avec 95,0\,\% en moyenne et le meilleur résultat sur 18 des 21 instances. C'est aussi de loin la plus lente, car elle essaie de nombreuses solutions.
+
+    \item \textbf{Rectangles libres (Max) :} Cette heuristique offre le meilleur compromis : elle perd 2,8 points par rapport à la recherche, mais elle est environ 250 fois plus rapide. Elle donne le meilleur résultat sur les 3 autres instances.
+
+    \item \textbf{Étagères (Houda) :} La méthode est simple et dépasse le first-fit de 4,7 points. Ses résultats varient plus d'une instance à l'autre : ils vont de 73,0\,\% à 96,6\,\%.
+
+    \item \textbf{First-fit :} Il place le plus grand nombre d'objets, mais remplit le moins bien le bin. Il ne trie pas les objets : ceux qu'il laisse de côté sont en moyenne deux fois plus grands que la moyenne.
+\end{itemize}
+
+\subsection{Perspectives d'optimisation}
+
+Plusieurs pistes permettraient d'améliorer ces heuristiques :
+\begin{enumerate}
+    \item \textbf{Rotation :} Autoriser les heuristiques à tourner les objets de 90° leur donnerait plus de possibilités de placement.
+    \item \textbf{Ordre des objets :} Les redémarrages aléatoires pourraient être remplacés par une méta-heuristique, comme le recuit simulé, qui améliore peu à peu l'ordre des objets.
+    \item \textbf{Hybridation :} La solution d'une heuristique rapide pourrait servir de point de départ à la recherche, qui abandonnerait ainsi plus tôt les mauvaises branches.
+\end{enumerate}
+
+
+\section{Conclusion}
+
+Ce projet nous a permis d'explorer la complexité du problème de bin-packing 2D et de mettre en œuvre différentes stratégies de résolution.
+
+L'approche par \textbf{étagères avec logique de saut} est simple à implémenter et fait mieux que le first-fit. L'approche par \textbf{rectangles libres} est plus efficace et très rapide. Enfin, la \textbf{recherche limitée en temps} donne les meilleurs résultats, en échange d'un temps de calcul plus long.
+
+Aucune des trois n'atteint le remplissage parfait sur les instances de référence, alors qu'il existe : il reste donc une marge de progression.
+
+\end{document}
